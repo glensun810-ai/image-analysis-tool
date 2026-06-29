@@ -26,3 +26,6 @@ build/
 # Test generated images (output is derivative)
 test_images/output/*.jpg
 test_images/test_images/
+
+# Generated test images (derived from scripts)
+test_images/test_images/

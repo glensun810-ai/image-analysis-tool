@@ -341,6 +341,9 @@ function init() {
 
     // 加载历史记录
     loadHistory();
+
+    // 尝试恢复上次的图片（刷新保持）
+    restoreSessionState();
 }
 
 // ==========================================
@@ -418,6 +421,7 @@ function processFile(file) {
     reader.onload = function(e) {
         previewImage.src = e.target.result;
         showPreview();
+        saveSessionState(file.name, e.target.result);
     };
     reader.readAsDataURL(file);
 }
@@ -461,6 +465,77 @@ function resetToUpload() {
     currentEnhancedData = null;
     fileInput.value = '';
     showUpload();
+    clearSessionState();
+}
+
+// ==========================================
+// 会话状态持久化（刷新保持图片）
+// ==========================================
+
+/**
+ * 保存当前图片状态到 sessionStorage
+ */
+function saveSessionState(fileName, dataUrl) {
+    try {
+        sessionStorage.setItem('iat_image_name', fileName);
+        const img = new Image();
+        img.onload = function() {
+            const maxDim = 4096;
+            const canvas = document.createElement('canvas');
+            let w = img.naturalWidth;
+            let h = img.naturalHeight;
+            if (w > maxDim || h > maxDim) {
+                const scale = maxDim / Math.max(w, h);
+                w = Math.floor(w * scale);
+                h = Math.floor(h * scale);
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            sessionStorage.setItem('iat_image_data', canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = dataUrl;
+    } catch (e) {
+        console.warn('saveSessionState error:', e);
+    }
+}
+
+/**
+ * 清除会话状态
+ */
+function clearSessionState() {
+    try {
+        sessionStorage.removeItem('iat_image_name');
+        sessionStorage.removeItem('iat_image_data');
+    } catch (e) {
+        console.warn('clearSessionState error:', e);
+    }
+}
+
+/**
+ * 从 sessionStorage 恢复图片
+ */
+function restoreSessionState() {
+    const imageName = sessionStorage.getItem('iat_image_name');
+    const imageDataUrl = sessionStorage.getItem('iat_image_data');
+    if (!imageName || !imageDataUrl) return;
+
+    const mimeMatch = imageDataUrl.match(/^data:(image\/\w+);/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const byteString = atob(imageDataUrl.split(',')[1]);
+    const ab = new ArrayBuffer(byteString.length);
+    const ia = new Uint8Array(ab);
+    for (let i = 0; i < byteString.length; i++) {
+        ia[i] = byteString.charCodeAt(i);
+    }
+    const blob = new Blob([ab], { type: mimeType });
+    const restoredFile = new File([blob], imageName, { type: mimeType });
+    currentFile = restoredFile;
+
+    previewImage.src = imageDataUrl;
+    showPreview();
+    console.log('[Session Restore] restored:', imageName);
 }
 
 // ==========================================
