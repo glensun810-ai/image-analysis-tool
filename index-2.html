@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片分析工具 v2 - Image Analysis Tool</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 头部标题 -->
+        <header class="header">
+            <h1>🖼️ 图片分析工具 v2</h1>
+            <p class="subtitle">Image Analysis Tool - 智能图片分析解决方案</p>
+        </header>
+
+        <!-- 图片上传区域 -->
+        <section class="upload-section" id="uploadSection">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <h2>拖拽图片到此处</h2>
+                <p>或点击选择文件</p>
+                <input type="file" id="fileInput" accept="image/*" hidden>
+                <button class="btn-select" id="btnSelect">选择图片</button>
+            </div>
+            <div class="upload-hint">
+                <span>支持的格式：JPG, PNG, GIF, BMP, WebP</span>
+            </div>
+        </section>
+
+        <!-- 图片预览区域 -->
+        <section class="preview-section" id="previewSection" style="display: none;">
+            <div class="preview-container">
+                <div class="preview-image-wrapper">
+                    <img id="previewImage" alt="预览图片">
+                </div>
+                <div class="preview-actions">
+                    <button class="btn-secondary" id="btnAnalyze">开始分析</button>
+                    <button class="btn-secondary" id="btnReset">重新选择</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分析进度区域 -->
+        <section class="progress-section" id="progressSection" style="display: none;">
+            <div class="progress-container">
+                <div class="progress-header">
+                    <span class="progress-icon">⚙️</span>
+                    <h3>正在分析图片...</h3>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <p class="progress-text" id="progressText">准备中...</p>
+                <div class="progress-steps">
+                    <div class="step" id="step1"><span class="step-icon">○</span> 读取图片</div>
+                    <div class="step" id="step2"><span class="step-icon">○</span> 提取基本信息</div>
+                    <div class="step" id="step3"><span class="step-icon">○</span> 分析色彩数据</div>
+                    <div class="step" id="step4"><span class="step-icon">○</span> 检测图像特征</div>
+                    <div class="step" id="step5"><span class="step-icon">○</span> 生成报告</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分析结果区域 -->
+        <section class="results-section" id="resultsSection" style="display: none;">
+            <div class="results-header">
+                <h2>📊 分析结果</h2>
+                <button class="btn-secondary" id="btnNewAnalysis">新建分析</button>
+            </div>
+
+            <!-- 原图预览与通道选择卡片 -->
+            <div class="result-card" id="previewControlCard">
+                <div class="card-header">
+                    <h3>🖼️ 原图预览与通道选择</h3>
+                </div>
+                <div class="card-content">
+                    <div class="preview-control-container">
+                        <div class="preview-original">
+                            <h4>原始图片</h4>
+                            <div class="original-image-wrapper">
+                                <canvas id="originalCanvas"></canvas>
+                            </div>
+                        </div>
+                        <div class="channel-selector">
+                            <h4>通道组合预览</h4>
+                            <div class="channel-checkboxes">
+                                <label class="channel-checkbox">
+                                    <input type="checkbox" id="channelR" checked>
+                                    <span class="checkbox-label red">🔴 红色通道</span>
+                                </label>
+                                <label class="channel-checkbox">
+                                    <input type="checkbox" id="channelG" checked>
+                                    <span class="checkbox-label green">🟢 绿色通道</span>
+                                </label>
+                                <label class="channel-checkbox">
+                                    <input type="checkbox" id="channelB" checked>
+                                    <span class="checkbox-label blue">🔵 蓝色通道</span>
+                                </label>
+                            </div>
+                            <div class="channel-preview-wrapper">
+                                <canvas id="channelMixCanvas"></canvas>
+                            </div>
+                            <p class="channel-mix-info" id="channelMixInfo">通道组合: RGB (全彩色)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 基本信息卡片 -->
+            <div class="result-card" id="basicInfoCard">
+                <div class="card-header">
+                    <h3>📋 基本信息</h3>
+                </div>
+                <div class="card-content">
+                    <div class="info-grid" id="basicInfoGrid"></div>
+                </div>
+            </div>
+
+            <!-- 尺寸信息卡片 -->
+            <div class="result-card" id="dimensionInfoCard">
+                <div class="card-header">
+                    <h3>📐 尺寸信息</h3>
+                </div>
+                <div class="card-content">
+                    <div class="dimension-display">
+                        <div class="dimension-visual" id="dimensionVisual"></div>
+                        <div class="dimension-details" id="dimensionDetails"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 色彩分析卡片 -->
+            <div class="result-card" id="colorInfoCard">
+                <div class="card-header">
+                    <h3>🎨 色彩分析</h3>
+                </div>
+                <div class="card-content">
+                    <div class="color-analysis-grid" id="colorAnalysisGrid"></div>
+                </div>
+            </div>
+
+            <!-- 通道信息卡片 -->
+            <div class="result-card" id="channelInfoCard">
+                <div class="card-header">
+                    <h3>🔬 通道信息</h3>
+                </div>
+                <div class="card-content">
+                    <div class="channel-display" id="channelDisplay"></div>
+                </div>
+            </div>
+
+            <!-- 图像特征卡片 -->
+            <div class="result-card" id="featureInfoCard">
+                <div class="card-header">
+                    <h3>🔍 图像特征</h3>
+                </div>
+                <div class="card-content">
+                    <div class="feature-grid" id="featureGrid"></div>
+                </div>
+            </div>
+
+            <!-- 直方图卡片 -->
+            <div class="result-card" id="histogramCard">
+                <div class="card-header">
+                    <h3>📈 颜色直方图</h3>
+                </div>
+                <div class="card-content">
+                    <div class="histogram-container" id="histogramContainer"></div>
+                </div>
+            </div>
+
+            <!-- 图像清晰化增强卡片 -->
+            <div class="result-card" id="enhanceCard">
+                <div class="card-header">
+                    <h3>✨ 图像清晰化增强</h3>
+                </div>
+                <div class="card-content">
+                    <div class="enhance-container">
+                        <div class="enhance-controls">
+                            <div class="enhance-method">
+                                <h4>增强方法</h4>
+                                <div class="method-buttons">
+                                    <button class="method-btn active" id="methodUSM" data-method="usm">🔪 USM锐化</button>
+                                    <button class="method-btn" id="methodEdge" data-method="edge">📐 边缘增强</button>
+                                    <button class="method-btn" id="methodDetail" data-method="detail">🔍 细节增强</button>
+                                    <button class="method-btn" id="methodSmooth" data-method="smooth">🌫️ 平滑锐化</button>
+                                    <button class="method-btn" id="methodSharpenEdge" data-method="sharpenEdge">🔷 边缘感知清晰化</button>
+                                </div>
+                                <p class="method-desc" id="methodDesc">USM锐化：经典锐化方法，增强图像边缘和细节</p>
+                            </div>
+                            <div class="enhance-params">
+                                <h4>参数调节</h4>
+                                <div class="param-row">
+                                    <label for="sharpenRadius">半径</label>
+                                    <input type="range" id="sharpenRadius" min="0.5" max="5" step="0.1" value="1.5">
+                                    <span class="param-value" id="sharpenRadiusVal">1.5</span>
+                                </div>
+                                <div class="param-row">
+                                    <label for="sharpenAmount">强度</label>
+                                    <input type="range" id="sharpenAmount" min="0.1" max="3" step="0.1" value="0.8">
+                                    <span class="param-value" id="sharpenAmountVal">0.8</span>
+                                </div>
+                                <div class="param-row">
+                                    <label for="threshold">二值化</label>
+                                    <input type="range" id="threshold" min="0" max="255" step="1" value="0">
+                                    <span class="param-value" id="thresholdVal">0</span>
+                                </div>
+                                <p class="param-hint">设为0时关闭二值化，1-255时启用纯黑白效果</p>
+                            </div>
+                            <div class="enhance-presets">
+                                <h4>快捷预设</h4>
+                                <div class="preset-buttons">
+                                    <button class="preset-btn" data-preset="light">轻度增强</button>
+                                    <button class="preset-btn" data-preset="medium">中度增强</button>
+                                    <button class="preset-btn" data-preset="strong">强力增强</button>
+                                    <button class="preset-btn" data-preset="extreme">极限锐化</button>
+                                </div>
+                            </div>
+                            <div class="enhance-actions">
+                                <button class="btn-enhance" id="btnApplyEnhance">应用增强</button>
+                                <button class="btn-reset" id="btnResetEnhance">重置</button>
+                                <button class="btn-download" id="btnDownloadEnhanced">下载结果</button>
+                            </div>
+                        </div>
+                        <div class="enhance-preview">
+                            <div class="preview-before">
+                                <h4>增强前（原始）</h4>
+                                <canvas id="enhanceBeforeCanvas"></canvas>
+                            </div>
+                            <div class="preview-after">
+                                <h4>增强后（预览）</h4>
+                                <canvas id="enhanceAfterCanvas"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图像块识别统计卡片 -->
+            <div class="result-card" id="blockDetectCard">
+                <div class="card-header">
+                    <h3>🧮 图像块识别统计</h3>
+                </div>
+                <div class="card-content">
+                    <div class="block-detect-container">
+                        <div class="block-controls">
+                            <div class="block-params">
+                                <h4>识别参数</h4>
+                                <div class="param-row">
+                                    <label for="segmentMode">检测模式</label>
+                                    <select id="segmentMode">
+                                        <option value="contour">轮廓检测（推荐）</option>
+                                        <option value="hsv">HSV颜色分割</option>
+                                        <option value="gray">灰度阈值分割</option>
+                                        <option value="auto">Otsu自动阈值</option>
+                                    </select>
+                                </div>
+                                <div class="param-row" id="detectModeRow">
+                                    <label for="detectMode">目标颜色</label>
+                                    <select id="detectMode">
+                                        <option value="dark">检测暗色目标</option>
+                                        <option value="bright">检测亮色目标</option>
+                                        <option value="chopstick">筷子检测模式</option>
+                                    </select>
+                                </div>
+                                <div class="param-row" id="thresholdRow">
+                                    <label for="blockThreshold">阈值</label>
+                                    <input type="range" id="blockThreshold" min="5" max="200" step="5" value="100">
+                                    <span class="param-value" id="blockThresholdVal">100</span>
+                                </div>
+                                <div class="param-row">
+                                    <label for="similarityThreshold">相似度阈值</label>
+                                    <input type="range" id="similarityThreshold" min="30" max="95" step="5" value="60">
+                                    <span class="param-value" id="similarityThresholdVal">60%</span>
+                                </div>
+                                <div class="param-row range-group">
+                                    <label>块大小范围</label>
+                                    <div class="range-mode-toggle">
+                                        <label class="toggle-label">
+                                            <input type="checkbox" id="blockSizePercentMode" checked>
+                                            <span class="toggle-text">百分比模式</span>
+                                        </label>
+                                    </div>
+                                    <div class="range-container percent-mode-container">
+                                        <div class="range-row">
+                                            <span class="range-label">最小</span>
+                                            <input type="range" id="minBlockSizePercent" min="0.01" max="20" step="0.01" value="0.1">
+                                            <span class="param-value" id="minBlockSizePercentVal">0.1%</span>
+                                            <span class="param-hint-inline" id="minBlockSizePxHint">(≈ 300px)</span>
+                                        </div>
+                                        <div class="range-row">
+                                            <span class="range-label">最大</span>
+                                            <input type="range" id="maxBlockSizePercent" min="0.1" max="50" step="0.1" value="10">
+                                            <span class="param-value" id="maxBlockSizePercentVal">10%</span>
+                                            <span class="param-hint-inline" id="maxBlockSizePxHint">(≈ 30000px)</span>
+                                        </div>
+                                    </div>
+                                    <div class="range-container pixel-mode-container" style="display: none;">
+                                        <div class="range-row">
+                                            <span class="range-label">最小</span>
+                                            <input type="range" id="minBlockSizePx" min="1" max="100000" step="1" value="300">
+                                            <span class="param-value" id="minBlockSizePxVal">300px</span>
+                                        </div>
+                                        <div class="range-row">
+                                            <span class="range-label">最大</span>
+                                            <input type="range" id="maxBlockSizePx" min="1" max="100000" step="10" value="30000">
+                                            <span class="param-value" id="maxBlockSizePxVal">30000px</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="block-actions">
+                                <h4>操作</h4>
+                                <div class="action-buttons">
+                                    <button class="btn-block-detect" id="btnDetectBlocks">🔍 识别图像块</button>
+                                    <button class="btn-block-refresh" id="btnRefreshBlocks">🔄 刷新识别</button>
+                                    <button class="btn-block-export" id="btnExportStats">📊 导出统计</button>
+                                    <button class="btn-block-save" id="btnSaveResult">💾 保存结果</button>
+                                    <button class="btn-block-reset" id="btnResetBlocks">⚙️ 重置参数</button>
+                                </div>
+                            </div>
+                            <div class="block-stats" id="blockStats">
+                                <h4>统计结果</h4>
+                                <div class="stats-placeholder">点击"识别图像块"开始分析</div>
+                            </div>
+                        </div>
+                        <div class="block-preview">
+                            <div class="block-preview-wrapper">
+                                <canvas id="blockPreviewCanvas"></canvas>
+                            </div>
+                            <div class="block-legend" id="blockLegend"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 智能筷子计数卡片 -->
+            <!-- 历史记录卡片 -->
+            <div class="result-card" id="historyCard">
+                <div class="card-header">
+                    <h3>📋 历史记录</h3>
+                    <button class="btn-clear-history" id="btnClearHistory">清空历史</button>
+                </div>
+                <div class="card-content">
+                    <div class="history-list" id="historyList">
+                        <div class="history-placeholder">暂无保存的记录</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            <p>图片分析工具 v2 - 基于 HTML5 Canvas 的客户端图片分析</p>
+        </footer>
+    </div>
+
+    <script src="blockDetector.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

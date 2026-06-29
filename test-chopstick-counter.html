@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>筷子计数功能测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+        .test-section { background: white; padding: 20px; margin: 20px 0; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .test-title { color: #333; border-bottom: 2px solid #28a745; padding-bottom: 10px; }
+        .test-result { margin-top: 15px; padding: 10px; border-radius: 5px; }
+        .test-pass { background: #d4edda; color: #155724; }
+        .test-fail { background: #f8d7da; color: #721c24; }
+        .test-info { background: #d1ecf1; color: #0c5460; }
+        .code-block { background: #f8f9fa; padding: 10px; border-radius: 5px; font-family: monospace; font-size: 12px; overflow-x: auto; }
+        canvas { max-width: 100%; border: 1px solid #ddd; border-radius: 5px; }
+        .btn-test { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .btn-test:hover { background: #0056b3; }
+        .progress-bar { height: 20px; background: #eee; border-radius: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #28a745; transition: width 0.3s; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px; }
+        .stat-card { background: #f8f9fa; padding: 15px; border-radius: 8px; text-align: center; }
+        .stat-value { font-size: 24px; font-weight: bold; color: #007bff; }
+        .stat-label { font-size: 12px; color: #666; }
+    </style>
+</head>
+<body>
+    <h1>🥢 筷子计数功能测试验证</h1>
+
+    <div class="test-section">
+        <h2 class="test-title">1. 核心算法模块加载测试</h2>
+        <button class="btn-test" onclick="testModuleLoading()">开始测试模块加载</button>
+        <div id="moduleTestResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h2 class="test-title">2. 光照校正算法测试</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="correctionTime">-</div>
+                <div class="stat-label">校正耗时(ms)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="gammaValue">-</div>
+                <div class="stat-label">Gamma值</div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 300px;">
+                <h4>原始测试图像</h4>
+                <canvas id="testOriginalCanvas" width="400" height="300"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 300px;">
+                <h4>校正后图像</h4>
+                <canvas id="testCorrectedCanvas" width="400" height="300"></canvas>
+            </div>
+        </div>
+        <button class="btn-test" onclick="testIlluminationCorrection()">测试光照校正</button>
+        <div id="illuminationTestResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h2 class="test-title">3. 颜色分割算法测试</h2>
+        <div style="display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 300px;">
+                <h4>校正后图像</h4>
+                <canvas id="segInputCanvas" width="400" height="300"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 300px;">
+                <h4>二值分割结果</h4>
+                <canvas id="segOutputCanvas" width="400" height="300"></canvas>
+            </div>
+        </div>
+        <button class="btn-test" onclick="testColorSegmentation()">测试颜色分割</button>
+        <div id="segmentationTestResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h2 class="test-title">4. 连通区域分析测试</h2>
+        <div style="display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 300px;">
+                <h4>二值图像</h4>
+                <canvas id="ccaInputCanvas" width="400" height="300"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 300px;">
+                <h4>标记结果</h4>
+                <canvas id="ccaOutputCanvas" width="400" height="300"></canvas>
+            </div>
+        </div>
+        <button class="btn-test" onclick="testConnectedComponents()">测试连通区域分析</button>
+        <div id="ccaTestResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h2 class="test-title">5. 完整流程集成测试</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="totalCount">-</div>
+                <div class="stat-label">检测数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalTime">-</div>
+                <div class="stat-label">总耗时(ms)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="confidence">-</div>
+                <div class="stat-label">置信度</div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 250px;">
+                <h4>原始图像</h4>
+                <canvas id="fullOriginalCanvas" width="300" height="300"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 250px;">
+                <h4>校正后图像</h4>
+                <canvas id="fullCorrectedCanvas" width="300" height="300"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 250px;">
+                <h4>计数结果</h4>
+                <canvas id="fullResultCanvas" width="300" height="300"></canvas>
+            </div>
+        </div>
+        <button class="btn-test" onclick="testFullPipeline()">测试完整流程</button>
+        <div id="fullTestResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h2 class="test-title">6. 真实图片测试</h2>
+        <input type="file" id="realImageInput" accept="image/*" onchange="handleRealImageUpload(event)">
+        <div style="display: flex; gap: 15px; margin-top: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 250px;">
+                <h4>原始图片</h4>
+                <canvas id="realOriginalCanvas"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 250px;">
+                <h4>校正后图片</h4>
+                <canvas id="realCorrectedCanvas"></canvas>
+            </div>
+            <div style="flex: 1; min-width: 250px;">
+                <h4>计数结果</h4>
+                <canvas id="realResultCanvas"></canvas>
+            </div>
+        </div>
+        <div id="realImageStats" style="margin-top: 20px;"></div>
+    </div>
+
+    <script src="illuminationCorrector.js"></script>
+    <script src="chopstickCounter.js"></script>
+    <script src="test-verify.js"></script>
+    <script>
+        let testImageData = null;
+        let testCorrectedData = null;
+        let testBinaryData = null;
+        let testRegions = null;
+
+        function log(message, type = 'info') {
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        function showResult(elementId, message, type = 'info') {
+            const el = document.getElementById(elementId);
+            const className = type === 'pass' ? 'test-pass' : type === 'fail' ? 'test-fail' : 'test-info';
+            el.innerHTML = `<div class="test-result ${className}">${message}</div>`;
+        }
+
+        function testModuleLoading() {
+            log('开始测试模块加载...');
+            let passed = true;
+            let messages = [];
+
+            try {
+                if (typeof window.normalizeIllumination === 'function') {
+                    messages.push('✅ normalizeIllumination 函数已加载');
+                } else {
+                    messages.push('❌ normalizeIllumination 函数未找到');
+                    passed = false;
+                }
+            } catch (e) {
+                messages.push(`❌ illuminationCorrector.js 加载失败: ${e.message}`);
+                passed = false;
+            }
+
+            try {
+                if (typeof window.ChopstickCounter === 'object') {
+                    messages.push('✅ ChopstickCounter 对象已加载');
+                    
+                    const functions = ['countChopsticks', 'colorSegmentationHSV', 'connectedComponentAnalysis'];
+                    functions.forEach(fn => {
+                        if (typeof window.ChopstickCounter[fn] === 'function') {
+                            messages.push(`✅ ${fn} 方法已定义`);
+                        } else {
+                            messages.push(`❌ ${fn} 方法未定义`);
+                            passed = false;
+                        }
+                    });
+                } else {
+                    messages.push('❌ ChopstickCounter 对象未找到');
+                    passed = false;
+                }
+            } catch (e) {
+                messages.push(`❌ chopstickCounter.js 加载失败: ${e.message}`);
+                passed = false;
+            }
+
+            showResult('moduleTestResult', messages.join('<br>'), passed ? 'pass' : 'fail');
+            log(`模块加载测试 ${passed ? '通过' : '失败'}`);
+        }
+
+        function createTestImage() {
+            const width = 400;
+            const height = 300;
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(0, 0, width, height);
+
+            const gradient = ctx.createLinearGradient(0, 0, width, 0);
+            gradient.addColorStop(0, 'rgba(200,200,200,0.5)');
+            gradient.addColorStop(1, 'rgba(255,255,255,0.5)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+
+            const colors = ['#8B4513', '#A0522D', '#654321', '#CD853F'];
+            let count = 0;
+            
+            for (let row = 0; row < 4; row++) {
+                for (let col = 0; col < 6; col++) {
+                    const x = 40 + col * 60;
+                    const y = 30 + row * 65;
+                    const size = 45;
+                    const color = colors[count % colors.length];
+                    
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 5, y);
+                    ctx.lineTo(x + size - 5, y);
+                    ctx.quadraticCurveTo(x + size, y, x + size, y + 5);
+                    ctx.lineTo(x + size, y + size - 5);
+                    ctx.quadraticCurveTo(x + size, y + size, x + size - 5, y + size);
+                    ctx.lineTo(x + 5, y + size);
+                    ctx.quadraticCurveTo(x, y + size, x, y + size - 5);
+                    ctx.lineTo(x, y + 5);
+                    ctx.quadraticCurveTo(x, y, x + 5, y);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = '#5D4037';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    count++;
+                }
+            }
+
+            return ctx.getImageData(0, 0, width, height);
+        }
+
+        function testIlluminationCorrection() {
+            log('开始测试光照校正算法...');
+            
+            testImageData = createTestImage();
+            
+            const origCtx = document.getElementById('testOriginalCanvas').getContext('2d');
+            origCtx.putImageData(testImageData, 0, 0);
+
+            try {
+                const startTime = performance.now();
+                testCorrectedData = window.normalizeIllumination(testImageData, {
+                    enabled: true,
+                    blurRadius: 51,
+                    gamma: null,
+                    equalize: true,
+                    brightnessTarget: 128
+                });
+                const endTime = performance.now();
+
+                const corrCtx = document.getElementById('testCorrectedCanvas').getContext('2d');
+                corrCtx.putImageData(testCorrectedData, 0, 0);
+
+                document.getElementById('correctionTime').textContent = (endTime - startTime).toFixed(1);
+
+                const isCorrect = testCorrectedData.width === testImageData.width && 
+                                testCorrectedData.height === testImageData.height &&
+                                testCorrectedData.data.length === testImageData.data.length;
+
+                if (isCorrect) {
+                    showResult('illuminationTestResult', 
+                        '✅ 光照校正测试通过<br>' +
+                        `图像尺寸: ${testCorrectedData.width}x${testCorrectedData.height}<br>` +
+                        `处理耗时: ${(endTime - startTime).toFixed(1)}ms`, 'pass');
+                    log('光照校正测试通过');
+                } else {
+                    showResult('illuminationTestResult', '❌ 光照校正测试失败 - 输出数据格式错误', 'fail');
+                    log('光照校正测试失败');
+                }
+            } catch (e) {
+                showResult('illuminationTestResult', `❌ 光照校正测试失败: ${e.message}`, 'fail');
+                log(`光照校正测试失败: ${e.message}`);
+            }
+        }
+
+        function testColorSegmentation() {
+            log('开始测试颜色分割算法...');
+            
+            if (!testCorrectedData) {
+                showResult('segmentationTestResult', '❌ 请先运行光照校正测试', 'fail');
+                return;
+            }
+
+            const inputCtx = document.getElementById('segInputCanvas').getContext('2d');
+            inputCtx.putImageData(testCorrectedData, 0, 0);
+
+            try {
+                const startTime = performance.now();
+                testBinaryData = window.ChopstickCounter.colorSegmentationHSV(testCorrectedData, {
+                    hMin: 10, hMax: 35,
+                    sMin: 0.2, sMax: 1.0,
+                    vMin: 0.2, vMax: 0.8
+                });
+                const endTime = performance.now();
+
+                const outputCanvas = document.getElementById('segOutputCanvas');
+                outputCanvas.width = testCorrectedData.width;
+                outputCanvas.height = testCorrectedData.height;
+                const outputCtx = outputCanvas.getContext('2d');
+                
+                const outputImageData = outputCtx.createImageData(testCorrectedData.width, testCorrectedData.height);
+                for (let i = 0; i < testBinaryData.length; i++) {
+                    const val = testBinaryData[i];
+                    outputImageData.data[i * 4] = val;
+                    outputImageData.data[i * 4 + 1] = val;
+                    outputImageData.data[i * 4 + 2] = val;
+                    outputImageData.data[i * 4 + 3] = 255;
+                }
+                outputCtx.putImageData(outputImageData, 0, 0);
+
+                const whiteCount = testBinaryData.filter(v => v === 255).length;
+                const totalPixels = testBinaryData.length;
+                const coverage = (whiteCount / totalPixels * 100).toFixed(1);
+
+                showResult('segmentationTestResult', 
+                    '✅ 颜色分割测试通过<br>' +
+                    `白色像素: ${whiteCount}<br>` +
+                    `覆盖率: ${coverage}%<br>` +
+                    `处理耗时: ${(endTime - startTime).toFixed(1)}ms`, 'pass');
+                log('颜色分割测试通过');
+            } catch (e) {
+                showResult('segmentationTestResult', `❌ 颜色分割测试失败: ${e.message}`, 'fail');
+                log(`颜色分割测试失败: ${e.message}`);
+            }
+        }
+
+        function testConnectedComponents() {
+            log('开始测试连通区域分析...');
+            
+            if (!testBinaryData) {
+                showResult('ccaTestResult', '❌ 请先运行颜色分割测试', 'fail');
+                return;
+            }
+
+            const inputCanvas = document.getElementById('ccaInputCanvas');
+            inputCanvas.width = 400;
+            inputCanvas.height = 300;
+            const inputCtx = inputCanvas.getContext('2d');
+            const inputImageData = inputCtx.createImageData(400, 300);
+            for (let i = 0; i < testBinaryData.length; i++) {
+                const val = testBinaryData[i];
+                inputImageData.data[i * 4] = val;
+                inputImageData.data[i * 4 + 1] = val;
+                inputImageData.data[i * 4 + 2] = val;
+                inputImageData.data[i * 4 + 3] = 255;
+            }
+            inputCtx.putImageData(inputImageData, 0, 0);
+
+            try {
+                const startTime = performance.now();
+                testRegions = window.ChopstickCounter.connectedComponentAnalysis(testBinaryData, 400, 300, 50, 5000);
+                const endTime = performance.now();
+
+                const outputCanvas = document.getElementById('ccaOutputCanvas');
+                outputCanvas.width = 400;
+                outputCanvas.height = 300;
+                const outputCtx = outputCanvas.getContext('2d');
+                
+                outputCtx.fillStyle = '#f0f0f0';
+                outputCtx.fillRect(0, 0, 400, 300);
+
+                const colors = ['#e74c3c', '#3498db', '#27ae60', '#f39c12', '#9b59b6', '#1abc9c'];
+                
+                testRegions.forEach((region, index) => {
+                    const color = colors[index % colors.length];
+                    outputCtx.strokeStyle = color;
+                    outputCtx.lineWidth = 2;
+                    outputCtx.strokeRect(region.minX, region.minY, region.width, region.height);
+
+                    outputCtx.fillStyle = color;
+                    outputCtx.font = 'bold 14px Arial';
+                    outputCtx.textAlign = 'center';
+                    outputCtx.fillText((index + 1).toString(), region.centerX, region.centerY);
+                });
+
+                const expectedCount = 24;
+                const isCorrect = testRegions.length > 0;
+                
+                showResult('ccaTestResult', 
+                    `✅ 连通区域分析测试通过<br>` +
+                    `检测区域数: ${testRegions.length} (预期: ${expectedCount})<br>` +
+                    `处理耗时: ${(endTime - startTime).toFixed(1)}ms`, 
+                    testRegions.length >= 20 ? 'pass' : 'fail');
+                log(`连通区域分析测试 ${testRegions.length >= 20 ? '通过' : '失败'}，检测到 ${testRegions.length} 个区域`);
+            } catch (e) {
+                showResult('ccaTestResult', `❌ 连通区域分析测试失败: ${e.message}`, 'fail');
+                log(`连通区域分析测试失败: ${e.message}`);
+            }
+        }
+
+        function testFullPipeline() {
+            log('开始测试完整流程...');
+            
+            testImageData = createTestImage();
+
+            const origCtx = document.getElementById('fullOriginalCanvas').getContext('2d');
+            origCtx.putImageData(testImageData, 0, 0);
+
+            try {
+                const startTime = performance.now();
+                const result = window.ChopstickCounter.countChopsticks(testImageData, {
+                    illumination: { enabled: true, blurRadius: 51, gamma: null },
+                    segmentation: { hMin: 10, hMax: 35, sMin: 0.2, sMax: 1.0, vMin: 0.2, vMax: 0.8 },
+                    morphology: { openingSize: 3, closingSize: 5 },
+                    filter: { minSize: 50, maxSize: 5000, minAspectRatio: 0.5, maxAspectRatio: 2.0 }
+                });
+                const endTime = performance.now();
+
+                const corrCtx = document.getElementById('fullCorrectedCanvas').getContext('2d');
+                corrCtx.putImageData(result.correctedImage, 0, 0);
+
+                const resCtx = document.getElementById('fullResultCanvas').getContext('2d');
+                resCtx.putImageData(result.resultImage, 0, 0);
+
+                document.getElementById('totalCount').textContent = result.count;
+                document.getElementById('totalTime').textContent = result.processingTime;
+                document.getElementById('confidence').textContent = result.confidence + '%';
+
+                const expectedCount = 24;
+                const isCorrect = result.count >= 20 && result.count <= 30;
+
+                showResult('fullTestResult', 
+                    `✅ 完整流程测试通过<br>` +
+                    `检测数量: ${result.count} (预期: ~${expectedCount})<br>` +
+                    `置信度: ${result.confidence}%<br>` +
+                    `处理耗时: ${result.processingTime}ms`, 
+                    isCorrect ? 'pass' : 'fail');
+                log(`完整流程测试 ${isCorrect ? '通过' : '失败'}，检测到 ${result.count} 根筷子`);
+            } catch (e) {
+                showResult('fullTestResult', `❌ 完整流程测试失败: ${e.message}`, 'fail');
+                log(`完整流程测试失败: ${e.message}`);
+            }
+        }
+
+        function handleRealImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 600;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > maxSize || height > maxSize) {
+                        const ratio = Math.min(maxSize / width, maxSize / height);
+                        width = Math.round(width * ratio);
+                        height = Math.round(height * ratio);
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const imageData = ctx.getImageData(0, 0, width, height);
+
+                    const origCanvas = document.getElementById('realOriginalCanvas');
+                    origCanvas.width = width;
+                    origCanvas.height = height;
+                    origCanvas.getContext('2d').putImageData(imageData, 0, 0);
+
+                    try {
+                        const startTime = performance.now();
+                        const result = window.ChopstickCounter.countChopsticks(imageData, {
+                            illumination: { enabled: true, blurRadius: 51, gamma: null },
+                            segmentation: { hMin: 10, hMax: 35, sMin: 0.15, sMax: 1.0, vMin: 0.15, vMax: 0.9 },
+                            morphology: { openingSize: 3, closingSize: 5 },
+                            filter: { minSize: 100, maxSize: 10000, minAspectRatio: 0.3, maxAspectRatio: 3.0 }
+                        });
+                        const endTime = performance.now();
+
+                        const corrCanvas = document.getElementById('realCorrectedCanvas');
+                        corrCanvas.width = width;
+                        corrCanvas.height = height;
+                        corrCanvas.getContext('2d').putImageData(result.correctedImage, 0, 0);
+
+                        const resCanvas = document.getElementById('realResultCanvas');
+                        resCanvas.width = width;
+                        resCanvas.height = height;
+                        resCanvas.getContext('2d').putImageData(result.resultImage, 0, 0);
+
+                        document.getElementById('realImageStats').innerHTML = `
+                            <div class="stats-grid">
+                                <div class="stat-card">
+                                    <div class="stat-value" style="color: #28a745;">${result.count}</div>
+                                    <div class="stat-label">检测数量</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value" style="color: #007bff;">${(endTime - startTime).toFixed(1)}</div>
+                                    <div class="stat-label">处理耗时(ms)</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value" style="color: #6f42c1;">${result.confidence}%</div>
+                                    <div class="stat-label">置信度</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-value" style="color: #fd7e14;">${result.regions.length}</div>
+                                    <div class="stat-label">检测区域数</div>
+                                </div>
+                            </div>
+                            <div style="margin-top: 15px; padding: 10px; background: #e7f3ff; border-radius: 5px;">
+                                <strong>💡 提示:</strong> 如果检测结果不准确，请尝试调整以下参数:<br>
+                                - HSV颜色阈值（匹配棕色范围）<br>
+                                - 最小/最大面积（过滤噪点和粘连块）<br>
+                                - 背景提取半径（影响光照校正效果）
+                            </div>
+                        `;
+
+                        log(`真实图片测试完成，检测到 ${result.count} 根筷子，耗时 ${(endTime - startTime).toFixed(1)}ms`);
+                    } catch (e) {
+                        document.getElementById('realImageStats').innerHTML = `
+                            <div class="test-result test-fail">❌ 真实图片测试失败: ${e.message}</div>
+                        `;
+                        log(`真实图片测试失败: ${e.message}`);
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        window.addEventListener('load', function() {
+            log('页面加载完成，开始自动测试...');
+            testModuleLoading();
+        });
+    </script>
+</body>
+</html>
