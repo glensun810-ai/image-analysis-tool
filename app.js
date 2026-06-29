@@ -83,6 +83,13 @@ let detectedBlocks = [];
 let blockGroups = [];
 let currentDetectionResult = null;
 
+// 基础分析指标（供历史记录保存使用）
+let currentGrayAvg = null;
+let currentDominantColor = null;
+let currentSharpness = null;
+let currentEdgeDensity = null;
+let currentImageType = null;
+
 // 筷子计数DOM元素
 const illuminationEnabled = document.getElementById('illuminationEnabled');
 const illuminationEnabledVal = document.getElementById('illuminationEnabledVal');
@@ -463,6 +470,11 @@ function resetToUpload() {
     currentImageData = null;
     currentOriginalData = null;
     currentEnhancedData = null;
+    currentGrayAvg = null;
+    currentDominantColor = null;
+    currentSharpness = null;
+    currentEdgeDensity = null;
+    currentImageType = null;
     fileInput.value = '';
     showUpload();
     clearSessionState();
@@ -615,6 +627,13 @@ async function startAnalysis() {
         await delay(200);
         updateProgress(100, '分析完成！');
         updateStep('step5', 'completed');
+
+        // 更新基础分析全局变量（供历史记录使用）
+        currentGrayAvg = colorInfo.gray.avg;
+        currentDominantColor = colorInfo.dominant;
+        currentSharpness = featureInfo.sharpness;
+        currentEdgeDensity = featureInfo.edgeDensity;
+        currentImageType = featureInfo.imageType;
 
         // 显示结果
         await delay(300);
@@ -2703,7 +2722,24 @@ function saveDetectionResult() {
             console.warn('无法生成预览图:', e);
         }
 
-        // 只保存关键信息，不保存完整的 imageData（太大）
+        // 生成原图缩略图（200px 用于详情展示）
+        let originalPreviewBase64 = null;
+        try {
+            const origCanvas = document.createElement('canvas');
+            const origImg = document.getElementById('previewImage');
+            if (origImg && origImg.naturalWidth > 0) {
+                const origMax = 200;
+                const origScale = origMax / Math.max(origImg.naturalWidth, origImg.naturalHeight);
+                origCanvas.width = Math.round(origImg.naturalWidth * origScale);
+                origCanvas.height = Math.round(origImg.naturalHeight * origScale);
+                const origCtx = origCanvas.getContext('2d');
+                origCtx.drawImage(origImg, 0, 0, origCanvas.width, origCanvas.height);
+                originalPreviewBase64 = origCanvas.toDataURL('image/jpeg', 0.7);
+            }
+        } catch (e) {
+            console.warn('无法生成原图缩略图:', e);
+        }
+
         const result = {
             // 图片基本信息
             imageInfo: currentDetectionResult.imageInfo,
@@ -2714,7 +2750,10 @@ function saveDetectionResult() {
             // 增强参数
             enhanceParams: currentDetectionResult.enhanceParams,
             
-            // 统计摘要（不保存完整blocks数组）
+            // 原图缩略图
+            originalPreview: originalPreviewBase64,
+            
+            // 统计摘要
             summary: {
                 totalBlocks: currentDetectionResult.groups.reduce((sum, g) => sum + g.blocks.length, 0),
                 totalGroups: currentDetectionResult.groups.length,
@@ -2736,6 +2775,15 @@ function saveDetectionResult() {
                         avgGray: b.avgGray
                     }))
                 }))
+            },
+            
+            // 基础分析指标（从 colorInfo / featureInfo 提取关键指标）
+            analysis: {
+                avgBrightness: typeof currentGrayAvg !== 'undefined' ? currentGrayAvg : null,
+                dominantColor: typeof currentDominantColor !== 'undefined' ? currentDominantColor : null,
+                sharpness: typeof currentSharpness !== 'undefined' ? currentSharpness : null,
+                edgeDensity: typeof currentEdgeDensity !== 'undefined' ? currentEdgeDensity : null,
+                imageType: typeof currentImageType !== 'undefined' ? currentImageType : null
             },
             
             // 检测时间
@@ -2879,93 +2927,165 @@ function loadHistory() {
 }
 
 /**
- * 查看历史记录详情
+ * 查看历史记录详情（模态框版）
  */
 window.viewHistoryDetail = function(index) {
     const history = JSON.parse(localStorage.getItem('blockDetectionHistory') || '[]');
     const item = history[index];
+    if (!item) { alert('历史记录不存在'); return; }
 
-    if (!item) {
-        alert('历史记录不存在');
-        return;
-    }
+    renderHistoryDetailModal(item);
+};
 
-    // 兼容新旧格式
+/**
+ * 关闭历史记录模态框
+ */
+window.closeHistoryModal = function() {
+    const modal = document.getElementById('historyModal');
+    if (modal) modal.style.display = 'none';
+};
+
+/**
+ * 渲染历史记录详情模态框
+ */
+function renderHistoryDetailModal(item) {
+    const modal = document.getElementById('historyModal');
+    const body = document.getElementById('historyModalBody');
+    if (!modal || !body) return;
+
     const totalBlocks = item.summary?.totalBlocks || (item.groups ? item.groups.reduce((sum, g) => sum + g.blocks.length, 0) : 0);
     const totalGroups = item.summary?.totalGroups || (item.groups ? item.groups.length : 0);
-
-    // 生成详情报告
-    let detail = `═══════════════════════════════════════════════════\n`;
-    detail += `           历史检测结果详情\n`;
-    detail += `═══════════════════════════════════════════════════\n\n`;
     
-    detail += `【基本信息】\n`;
-    detail += `─────────────────────────────────────────────────\n`;
-    detail += `保存时间: ${new Date(item.savedAt).toLocaleString()}\n`;
-    detail += `检测时间: ${item.timestamp || '未知'}\n\n`;
-    
-    if (item.imageInfo) {
-        detail += `【图片信息】\n`;
-        detail += `─────────────────────────────────────────────────\n`;
-        detail += `文件名: ${item.imageInfo.name}\n`;
-        detail += `尺寸: ${item.imageInfo.width}×${item.imageInfo.height}\n`;
-        detail += `大小: ${item.imageInfo.size}\n`;
-        detail += `类型: ${item.imageInfo.type || '未知'}\n\n`;
-    }
-    
-    detail += `【检测结果】\n`;
-    detail += `─────────────────────────────────────────────────\n`;
-    detail += `总检测块数: ${totalBlocks}\n`;
-    detail += `分组数量: ${totalGroups}\n\n`;
-    
-    // 分组详情
+    // 计算缺陷统计
+    let normalCount = 0, defectCount = 0;
     if (item.summary?.groupStats) {
-        detail += `【分组详情】\n`;
-        detail += `─────────────────────────────────────────────────\n`;
         for (const g of item.summary.groupStats) {
-            detail += `第${g.id}组 (${g.count}块)\n`;
-            detail += `  平均颜色: RGB(${g.avgColor.r}, ${g.avgColor.g}, ${g.avgColor.b})\n`;
-            detail += `  平均面积: ${g.avgArea}px\n`;
-            detail += `  平均宽高比: ${(g.avgAspectRatio || 1).toFixed(2)}\n`;
-            
-            // 每个块的位置信息
             for (const b of g.blocks) {
-                const blockStr = `  - #位置(${b.centerX}, ${b.centerY}), 尺寸(${b.width}×${b.height}), 面积(${b.area}px)`;
                 if (b.isDefect !== undefined) {
-                    detail += blockStr + `, ${b.isDefect ? '缺陷' : '正常'}\n`;
-                } else {
-                    detail += blockStr + `\n`;
+                    if (b.isDefect) defectCount++; else normalCount++;
                 }
             }
-            detail += `\n`;
         }
     }
-    
-    detail += `【检测参数】\n`;
-    detail += `─────────────────────────────────────────────────\n`;
-    detail += `检测模式: ${item.params?.detectMode || '未知'}\n`;
-    detail += `分割模式: ${item.params?.segmentMode || 'Otsu'}\n`;
-    detail += `颜色阈值: ${item.params?.blockThreshold || 0}\n`;
-    detail += `相似度阈值: ${Math.round((item.params?.similarityThreshold || 0.6) * 100)}%\n`;
-    detail += `最小块大小: ${item.params?.minBlockSize || 0}px\n`;
-    detail += `最大块大小: ${item.params?.maxBlockSize || 0}px\n`;
-    detail += `处理耗时: ${item.params?.processingTime || 0}ms\n\n`;
-    
-    detail += `【增强参数】\n`;
-    detail += `─────────────────────────────────────────────────\n`;
-    detail += `增强方法: ${item.enhanceParams?.methodName || '无'}\n`;
-    detail += `锐化半径: ${item.enhanceParams?.radius || 0}\n`;
-    detail += `锐化强度: ${item.enhanceParams?.amount || 0}\n`;
-    detail += `锐化阈值: ${item.enhanceParams?.threshold || 0}\n\n`;
-    
-    detail += `═══════════════════════════════════════════════════\n`;
-    
-    // 显示详情
-    alert(detail);
-    
-    // 同时在控制台输出（方便复制）
-    console.log('历史记录详情:');
-    console.log(detail);
+    const hasDefectData = normalCount > 0 || defectCount > 0;
+
+    // 原图预览
+    const origPreview = item.originalPreview || item.previewImage || null;
+
+    // 分组表格行
+    let groupRows = '';
+    if (item.summary?.groupStats) {
+        for (const g of item.summary.groupStats) {
+            let groupColor = '#999';
+            if (g.avgColor) {
+                const r = g.avgColor.r || g.avgColor[0] || 128;
+                const gv = g.avgColor.g || g.avgColor[1] || 128;
+                const bv = g.avgColor.b || g.avgColor[2] || 128;
+                groupColor = `rgb(${r},${gv},${bv})`;
+            }
+            const gc = `background:${groupColor}`;
+            groupRows += `<tr>
+                <td><span class="color-dot" style="${gc}"></span>第${g.id}组</td>
+                <td>${g.count}块</td>
+                <td>rgb(${g.avgColor ? ((g.avgColor.r||g.avgColor[0])+','+(g.avgColor.g||g.avgColor[1])+','+(g.avgColor.b||g.avgColor[2])) : 'N/A'})</td>
+                <td>${g.avgArea || '-'}px</td>
+                <td>${g.avgAspectRatio ? g.avgAspectRatio.toFixed(2) : '-'}</td>
+            </tr>`;
+        }
+    }
+
+    // 分析指标
+    const analysis = item.summary?.analysis || {};
+    let metricsHtml = '';
+    if (analysis.avgBrightness || analysis.sharpness) {
+        metricsHtml = `<div class="detail-section-title">📊 基础分析指标</div>
+        <div class="detail-metrics">
+            ${analysis.avgBrightness ? `<div class="detail-metric-card"><div class="detail-metric-value">${analysis.avgBrightness}</div><div class="detail-metric-label">平均亮度</div></div>` : ''}
+            ${analysis.sharpness ? `<div class="detail-metric-card"><div class="detail-metric-value">${analysis.sharpness}</div><div class="detail-metric-label">锐度</div></div>` : ''}
+            ${analysis.edgeDensity ? `<div class="detail-metric-card"><div class="detail-metric-value">${analysis.edgeDensity}%</div><div class="detail-metric-label">边缘密度</div></div>` : ''}
+            ${analysis.imageType ? `<div class="detail-metric-card"><div class="detail-metric-value" style="font-size:1rem">${analysis.imageType}</div><div class="detail-metric-label">图片类型</div></div>` : ''}
+        </div>`;
+    }
+
+    // 参数面板
+    const p = item.params || {};
+    const ep = item.enhanceParams || {};
+    const savedTime = item.savedAt ? new Date(item.savedAt).toLocaleString() : '未知';
+
+    body.innerHTML = `
+        <div class="history-detail-grid">
+            ${origPreview ? `<div class="history-detail-img"><img src="${origPreview}" alt="原图缩略图"></div>` : ''}
+            <div class="history-detail-summary">
+                <div class="detail-info-row"><span class="detail-info-label">文件名</span><span class="detail-info-value">${item.imageInfo?.name || '未知'}</span></div>
+                <div class="detail-info-row"><span class="detail-info-label">尺寸</span><span class="detail-info-value">${item.imageInfo?.width || '?'} × ${item.imageInfo?.height || '?'}</span></div>
+                <div class="detail-info-row"><span class="detail-info-label">文件大小</span><span class="detail-info-value">${item.imageInfo?.size || '未知'}</span></div>
+                <div class="detail-info-row"><span class="detail-info-label">类型</span><span class="detail-info-value">${item.imageInfo?.type || '未知'}</span></div>
+                <div class="detail-info-row"><span class="detail-info-label">保存时间</span><span class="detail-info-value">${savedTime}</span></div>
+                <div class="detail-info-row"><span class="detail-info-label">检测时间</span><span class="detail-info-value">${item.timestamp ? new Date(item.timestamp).toLocaleString() : '未知'}</span></div>
+            </div>
+        </div>
+
+        <div class="detail-section-title">📊 检测结果</div>
+        <div class="detail-metrics">
+            <div class="detail-metric-card"><div class="detail-metric-value">${totalBlocks}</div><div class="detail-metric-label">总检测块</div></div>
+            <div class="detail-metric-card"><div class="detail-metric-value">${totalGroups}</div><div class="detail-metric-label">分组数</div></div>
+            ${hasDefectData ? `
+            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#27ae60">${normalCount}</div><div class="detail-metric-label">正常 ✅</div></div>
+            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#e74c3c">${defectCount}</div><div class="detail-metric-label">缺陷 ❌</div></div>
+            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#e67e22">${totalBlocks > 0 ? ((defectCount/totalBlocks)*100).toFixed(1) : 'N/A'}%</div><div class="detail-metric-label">缺陷率</div></div>
+            ` : ''}
+        </div>
+
+        ${groupRows ? `
+        <div class="detail-section-title">📋 分组详情</div>
+        <div class="detail-table-wrap">
+            <table class="detail-table">
+                <thead><tr><th>分组</th><th>块数</th><th>平均颜色</th><th>平均面积</th><th>宽高比</th></tr></thead>
+                <tbody>${groupRows}</tbody>
+            </table>
+        </div>` : '<div class="detail-empty">无分组数据</div>'}
+
+        ${metricsHtml}
+
+        <div class="detail-section-title">⚙️ 检测参数</div>
+        <div class="detail-params">
+            <div class="detail-param-item"><span class="detail-param-label">检测模式</span><span class="detail-param-value">${p.detectMode || '未知'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">分割模式</span><span class="detail-param-value">${p.segmentMode || '未知'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">相似度</span><span class="detail-param-value">${p.similarityThreshold ? Math.round(p.similarityThreshold*100) + '%' : '未知'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">块大小范围</span><span class="detail-param-value">${p.minBlockSize || '?'}~${p.maxBlockSize || '?'}px</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">处理耗时</span><span class="detail-param-value">${p.processingTime || '?'}ms</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">增强方法</span><span class="detail-param-value">${ep.methodName || '无'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">锐化半径</span><span class="detail-param-value">${ep.radius || 0}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">锐化强度</span><span class="detail-param-value">${ep.amount || 0}</span></div>
+        </div>
+
+        ${hasDefectData ? `
+        <div class="detail-section-title">🥢 筷子缺陷明细</div>
+        <div class="detail-table-wrap">
+            <table class="detail-table">
+                <thead><tr><th>编号</th><th>位置</th><th>尺寸</th><th>面积</th><th>状态</th></tr></thead>
+                <tbody>
+                    ${(() => {
+                        let rows = '', idx = 1;
+                        if (item.summary?.groupStats) {
+                            for (const g of item.summary.groupStats) {
+                                for (const b of g.blocks) {
+                                    if (b.isDefect !== undefined) {
+                                        const status = b.isDefect ? '<span style="color:#e74c3c;font-weight:600">缺陷 ❌</span>' : '<span style="color:#27ae60;font-weight:600">正常 ✅</span>';
+                                        rows += `<tr><td>#${idx}</td><td>(${b.centerX||'?'}, ${b.centerY||'?'})</td><td>${b.width||'?'}×${b.height||'?'}</td><td>${b.area||'?'}px</td><td>${status}</td></tr>`;
+                                        idx++;
+                                    }
+                                }
+                            }
+                        }
+                        return rows || '<tr><td colspan="5" class="detail-empty">无明细数据</td></tr>';
+                    })()}
+                </tbody>
+            </table>
+        </div>` : ''}
+    `;
+
+    modal.style.display = 'flex';
 }
 
 /**
