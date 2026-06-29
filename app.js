@@ -2740,6 +2740,40 @@ function saveDetectionResult() {
             console.warn('无法生成原图缩略图:', e);
         }
 
+        // 生成增强后的缩略图（200px）
+        let enhancePreviewBase64 = null;
+        try {
+            const ehCanvas = document.createElement('canvas');
+            if (enhanceAfterCanvas && enhanceAfterCanvas.width > 0) {
+                const ehMax = 200;
+                const ehScale = ehMax / Math.max(enhanceAfterCanvas.width, enhanceAfterCanvas.height);
+                ehCanvas.width = Math.round(enhanceAfterCanvas.width * ehScale);
+                ehCanvas.height = Math.round(enhanceAfterCanvas.height * ehScale);
+                const ehCtx = ehCanvas.getContext('2d');
+                ehCtx.drawImage(enhanceAfterCanvas, 0, 0, ehCanvas.width, ehCanvas.height);
+                enhancePreviewBase64 = ehCanvas.toDataURL('image/jpeg', 0.7);
+            }
+        } catch (e) {
+            console.warn('无法生成增强缩略图:', e);
+        }
+
+        // 生成块识别标注结果缩略图（200px）
+        let blockPreviewBase64 = null;
+        try {
+            const blCanvas = document.createElement('canvas');
+            if (blockPreviewCanvas && blockPreviewCanvas.width > 0) {
+                const blMax = 200;
+                const blScale = blMax / Math.max(blockPreviewCanvas.width, blockPreviewCanvas.height);
+                blCanvas.width = Math.round(blockPreviewCanvas.width * blScale);
+                blCanvas.height = Math.round(blockPreviewCanvas.height * blScale);
+                const blCtx = blCanvas.getContext('2d');
+                blCtx.drawImage(blockPreviewCanvas, 0, 0, blCanvas.width, blCanvas.height);
+                blockPreviewBase64 = blCanvas.toDataURL('image/jpeg', 0.7);
+            }
+        } catch (e) {
+            console.warn('无法生成块识别缩略图:', e);
+        }
+
         const result = {
             // 图片基本信息
             imageInfo: currentDetectionResult.imageInfo,
@@ -2752,6 +2786,12 @@ function saveDetectionResult() {
             
             // 原图缩略图
             originalPreview: originalPreviewBase64,
+            
+            // 增强后缩略图
+            enhancePreview: enhancePreviewBase64,
+            
+            // 块识别标注结果缩略图
+            blockPreview: blockPreviewBase64,
             
             // 统计摘要
             summary: {
@@ -2969,8 +3009,10 @@ function renderHistoryDetailModal(item) {
     }
     const hasDefectData = normalCount > 0 || defectCount > 0;
 
-    // 原图预览
-    const origPreview = item.originalPreview || item.previewImage || null;
+    // 三张缩略图
+    const origPreview = item.originalPreview || null;
+    const ehPreview = item.enhancePreview || null;
+    const blPreview = item.blockPreview || null;
 
     // 分组表格行
     let groupRows = '';
@@ -3012,9 +3054,42 @@ function renderHistoryDetailModal(item) {
     const ep = item.enhanceParams || {};
     const savedTime = item.savedAt ? new Date(item.savedAt).toLocaleString() : '未知';
 
+    // 增强参数详细面板
+    let enhanceParamsHtml = '';
+    if (ep && ep.method) {
+        enhanceParamsHtml = `<div class="detail-section-title">🎨 图像增强参数</div>
+        <div class="detail-params">
+            <div class="detail-param-item"><span class="detail-param-label">增强方法</span><span class="detail-param-value">${ep.methodName || ep.method || '无'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">锐化半径</span><span class="detail-param-value">${ep.radius != null ? ep.radius : '-'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">锐化强度</span><span class="detail-param-value">${ep.amount != null ? ep.amount : '-'}</span></div>
+            <div class="detail-param-item"><span class="detail-param-label">锐化阈值</span><span class="detail-param-value">${ep.threshold != null ? ep.threshold : '-'}</span></div>
+        </div>`;
+    }
+
+    // 缩略图三列布局
+    let thumbsHtml = '';
+    const thumbItems = [
+        { src: origPreview, label: '原图', cls: '' },
+        { src: ehPreview, label: '增强后', cls: '' },
+        { src: blPreview, label: '块识别标注', cls: '' },
+    ];
+    const hasAnyThumb = thumbItems.some(t => t.src);
+    if (hasAnyThumb) {
+        thumbsHtml = `<div class="detail-section-title">🖼️ 图像预览</div>
+        <div class="detail-thumb-grid">`;
+        for (const t of thumbItems) {
+            if (t.src) {
+                thumbsHtml += `<div class="detail-thumb-item">
+                    <img src="${t.src}" alt="${t.label}">
+                    <span class="detail-thumb-label">${t.label}</span>
+                </div>`;
+            }
+        }
+        thumbsHtml += `</div>`;
+    }
+
     body.innerHTML = `
         <div class="history-detail-grid">
-            ${origPreview ? `<div class="history-detail-img"><img src="${origPreview}" alt="原图缩略图"></div>` : ''}
             <div class="history-detail-summary">
                 <div class="detail-info-row"><span class="detail-info-label">文件名</span><span class="detail-info-value">${item.imageInfo?.name || '未知'}</span></div>
                 <div class="detail-info-row"><span class="detail-info-label">尺寸</span><span class="detail-info-value">${item.imageInfo?.width || '?'} × ${item.imageInfo?.height || '?'}</span></div>
@@ -3025,13 +3100,15 @@ function renderHistoryDetailModal(item) {
             </div>
         </div>
 
+        ${thumbsHtml}
+
         <div class="detail-section-title">📊 检测结果</div>
         <div class="detail-metrics">
             <div class="detail-metric-card"><div class="detail-metric-value">${totalBlocks}</div><div class="detail-metric-label">总检测块</div></div>
             <div class="detail-metric-card"><div class="detail-metric-value">${totalGroups}</div><div class="detail-metric-label">分组数</div></div>
             ${hasDefectData ? `
-            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#27ae60">${normalCount}</div><div class="detail-metric-label">正常 ✅</div></div>
-            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#e74c3c">${defectCount}</div><div class="detail-metric-label">缺陷 ❌</div></div>
+            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#27ae60">${normalCount}</div><div class="detail-metric-label">正常 \u2705</div></div>
+            <div class="detail-metric-card"><div class="detail-metric-value" style="color:#e74c3c">${defectCount}</div><div class="detail-metric-label">缺陷 \u274c</div></div>
             <div class="detail-metric-card"><div class="detail-metric-value" style="color:#e67e22">${totalBlocks > 0 ? ((defectCount/totalBlocks)*100).toFixed(1) : 'N/A'}%</div><div class="detail-metric-label">缺陷率</div></div>
             ` : ''}
         </div>
@@ -3047,6 +3124,8 @@ function renderHistoryDetailModal(item) {
 
         ${metricsHtml}
 
+        ${enhanceParamsHtml}
+
         <div class="detail-section-title">⚙️ 检测参数</div>
         <div class="detail-params">
             <div class="detail-param-item"><span class="detail-param-label">检测模式</span><span class="detail-param-value">${p.detectMode || '未知'}</span></div>
@@ -3054,9 +3133,6 @@ function renderHistoryDetailModal(item) {
             <div class="detail-param-item"><span class="detail-param-label">相似度</span><span class="detail-param-value">${p.similarityThreshold ? Math.round(p.similarityThreshold*100) + '%' : '未知'}</span></div>
             <div class="detail-param-item"><span class="detail-param-label">块大小范围</span><span class="detail-param-value">${p.minBlockSize || '?'}~${p.maxBlockSize || '?'}px</span></div>
             <div class="detail-param-item"><span class="detail-param-label">处理耗时</span><span class="detail-param-value">${p.processingTime || '?'}ms</span></div>
-            <div class="detail-param-item"><span class="detail-param-label">增强方法</span><span class="detail-param-value">${ep.methodName || '无'}</span></div>
-            <div class="detail-param-item"><span class="detail-param-label">锐化半径</span><span class="detail-param-value">${ep.radius || 0}</span></div>
-            <div class="detail-param-item"><span class="detail-param-label">锐化强度</span><span class="detail-param-value">${ep.amount || 0}</span></div>
         </div>
 
         ${hasDefectData ? `
